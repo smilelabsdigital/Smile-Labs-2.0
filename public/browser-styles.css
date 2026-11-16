@@ -362,3 +362,9 @@ body {
 @media (min-width:760px) {
   #welcome .welcome-pic.tooth-art .hero-tooth-image {width:100% !important;}
 }
+/* Move text lower below the tooth — MOBILE ONLY */
+@media (max-width: 759px) {
+    #welcome .welcome-content {
+        margin-top: 40px !important;
+    }
+}
