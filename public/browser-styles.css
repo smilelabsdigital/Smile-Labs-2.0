@@ -368,3 +368,33 @@ body {
         margin-top: 40px !important;
     }
 }
+
+/* Quotation pilot — restrained gold accent, existing midnight amethyst palette. */
+#quoteOffer[hidden],#quoteForm[hidden],#quoteSuccess[hidden],#quoteAdmin[hidden],#quoteAdminCase[hidden]{display:none!important}
+.quote-offer,.quote-admin{margin:20px 0;padding:20px;border:1px solid #9a7850;border-radius:20px;background:linear-gradient(135deg,#302044,#1d102e)}
+.quote-offer h3,#quote h3,.quote-admin h3{font:500 25px/1.2 Georgia,serif;color:#f8edda;margin:9px 0}
+.quote-offer p,.quote-admin p,.quote-details p{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.primary.quote-gold{background:linear-gradient(115deg,#d2ac70,#f0d7a7);color:#241437;box-shadow:0 7px 22px #c5a06a26;font-weight:750}
+#quote .form-card select,#quote .form-card textarea,.quote-admin select{display:block;width:100%;background:#160c29;border:1px solid #6f5783;border-radius:12px;color:#fff;padding:14px;font:inherit;font-size:16px;margin-top:8px;min-height:49px;box-sizing:border-box}
+#quote .form-card textarea{resize:vertical}#quote .form-card small{margin-top:5px}.quote-details{margin:0 0 18px;padding:14px;border:1px solid #695079;border-radius:14px;color:#e6d8ef;font-size:13px;overflow-wrap:anywhere}.quote-test{font-size:12px;color:#ead4ab;border-left:2px solid #cba66e;padding-left:10px;line-height:1.5}.quote-images{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.quote-images img{width:100%;max-height:250px;object-fit:contain;border-radius:9px;background:#140a23;display:block}.quote-admin .admin-row{overflow-wrap:anywhere}.quote-admin #quoteAdminCase{margin-top:20px;padding-top:16px;border-top:1px solid #695079}#quoteSuccess p{overflow-wrap:anywhere}#quoteForm .tick a{color:#ead4ab}
+@media(min-width:760px){#quote .form-card,#quote .section-intro,#quote .notice{max-width:680px;margin-left:auto;margin-right:auto}.quote-offer{max-width:680px;margin-left:auto;margin-right:auto}}
+
+/* Prominent conversion action: visible near title and immediately after comparison. */
+#quoteTop[hidden],#quoteGuestFields[hidden],#quoteDentist[hidden]{display:none!important}
+#quoteTop{max-width:460px;margin:18px auto 0;display:grid;gap:8px;text-align:center}
+#quoteTop small,.quote-benefits{color:#e8d4b1;font-size:12px;line-height:1.5}
+#results .quote-offer{max-width:none;margin:16px 0 14px;padding:20px 22px;border:1px solid #c7a36d;background:linear-gradient(120deg,#38234c,#241334);box-shadow:0 8px 32px #08030f44;text-align:center}
+#results .quote-offer .quote-gold,#quoteTop .quote-gold{width:100%;min-height:52px;border:1px solid #f2d9a2;box-shadow:0 6px 24px #d6b07530;white-space:normal}
+#results .quote-offer h3{font-size:clamp(24px,4vw,31px)}
+#results .quote-benefits{margin:10px 0 0}
+#quoteGuestFields{border:1px solid #695079;border-radius:14px;margin:16px 0;padding:16px;min-width:0}
+#quoteGuestFields legend{padding:0 6px;color:#f0d7a7;font-weight:600}
+#quoteGuestFields>p{font-size:13px;line-height:1.5}
+#quoteGuestFields #quoteCodeNotice{margin:6px 0 0;min-height:0}
+#quote .quote-images small{display:block;color:#e8d4b1;margin-bottom:5px;letter-spacing:.08em}
+
+/* Whitening and restoration quote forms share the existing premium treatment styling. */
+#quoteRestorationFields[hidden],#quoteWhiteningFields[hidden]{display:none!important}
+#quoteRestorationFields{border:0;padding:0;margin:0;min-width:0}
+#quoteWhiteningFields{border:1px solid #695079;border-radius:14px;margin:16px 0;padding:16px;min-width:0}
+#quoteRestorationFields legend,#quoteWhiteningFields legend{color:#f0d7a7;font-weight:600;padding:0 6px}
