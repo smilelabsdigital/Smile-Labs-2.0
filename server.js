@@ -72,7 +72,7 @@ function current(req){try{const auth=String(req.headers.authorization||'');const
 function cookie(res,user){res.setHeader('Set-Cookie',`sl_session=${token(user)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=2592000${process.env.COOKIE_SECURE==='true'?'; Secure':''}`);}
 // Preview quotas are lifetime, persisted in Neon. Approval adds 20 credits once; not unlimited.
 const currentMonth=()=>new Date().toISOString().slice(0,7);
-const guestLimit=()=>10; // Ten guest preview per persistent browser token
+const guestLimit=()=>10; // Ten guest previews per persistent browser token
 const dentistLimit=u=>u?.approved?30:10; // 10 on verified signup, +20 on manual approval
 // Administrator testing is granted ONLY to verified account email addresses explicitly
 // listed server-side. The dashboard password alone is not a signed-in studio account.
@@ -80,15 +80,15 @@ const dentistLimit=u=>u?.approved?30:10; // 10 on verified signup, +20 on manual
 const adminTestEmails=()=>new Set([process.env.ADMIN_EMAIL||'',...(process.env.ADMIN_TEST_EMAILS||process.env.ADMIN_TEST_EMAIL||'').split(',')].map(v=>v.trim().toLowerCase()).filter(Boolean));
 const isAdminTester=u=>Boolean(u?.verified && ((u.role==='admin' && !!process.env.ADMIN_LOGIN_EMAIL && String(u.email||'').toLowerCase()===process.env.ADMIN_LOGIN_EMAIL.trim().toLowerCase()) || adminTestEmails().has(String(u.email||'').toLowerCase())));
 function usedThisPeriod(u){return Math.max(0,Number(u.used)||0);}
-function publicUser(u){return u?{id:u.id,name:u.name,email:u.email,role:u.role,verified:u.verified,approved:u.approved,adminTester:isAdminTester(u),used:usedThisPeriod(u),limit:isAdminTester(u)?null:(u.role==='dentist'?dentistLimit(u):(u.guestTokenHash?guestLimit():1)),clinic:u.clinic||'',gdc:u.gdc||'',created:u.created,verifiedGdc:!!u.gdcVerified}:null;}
-async function sendEmail(to,subject,html){
+function publicUser(u){return u?{id:u.id,name:u.name,email:u.email,role:u.role,verified:u.verified,approved:u.approved,adminTester:isAdminTester(u),used:usedThisPeriod(u),limit:isAdminTester(u)?null:(u.role==='dentist'?dentistLimit(u):(u.guestTokenHash?guestLimit():1)),clinic:u.clinic||'',gdc:u.gdc||'',created:u.created,verifiedGdc:!!u.gdcVerified,canQuote:quotes.canQuote(u),canReviewQuotes:quotes.canReview(u)}:null;}
+async function sendEmail(to,subject,html,{replyTo}={}){
  if(!process.env.RESEND_API_KEY||!process.env.RESEND_FROM_EMAIL){
   if(DEV){console.log('[EMAIL NOT CONFIGURED]',subject);return false;}
   throw Error('Resend is not configured.');
  }
  const r=await fetch('https://api.resend.com/emails',{
   method:'POST',headers:{Authorization:`Bearer ${process.env.RESEND_API_KEY}`,'Content-Type':'application/json'},
-  body:JSON.stringify({from:process.env.RESEND_FROM_EMAIL,to:[to],reply_to:'info@smilelabsdigital.co.uk',subject,html})
+  body:JSON.stringify({from:process.env.RESEND_FROM_EMAIL,to:[to],reply_to:typeof replyTo==='string'&&emailOK(replyTo)&&!/[,;<>"\\]/.test(replyTo)?replyTo:'info@smilelabsdigital.co.uk',subject,html})
  });
  if(!r.ok)throw Error(`Resend ${r.status}: ${(await r.text()).slice(0,350)}`);
  return true;
@@ -102,6 +102,8 @@ async function sendCode(email,code,purpose){
  `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#003265"><h2>Smile Labs AI Studio</h2><p>Use your one-time ${purpose==='login'?'sign-in':'verification'} code:</p><p style="font-size:34px;font-weight:700;letter-spacing:7px;color:#1479cb">${code}</p><p>This code expires in 15 minutes. If you did not request it, you can ignore this email.</p><p>Smile Labs UK</p></div>`);
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const deletingAccounts=new Set();
+const quotes=require('./quotes').createQuotes({getPool:()=>pool,secret:SECRET,sharp,sendEmail,reply,readBody,esc,isActive:u=>db.users.includes(u)&&!deletingAccounts.has(u.id)});
 function details(u){return `<p><b>Account:</b> ${esc(u.role)}</p><p><b>Name:</b> ${esc(u.name)}</p><p><b>Email:</b> ${esc(u.email)}</p><p><b>Phone:</b> ${esc(u.phone)}</p><p><b>Address:</b> ${esc(u.address)}</p>${u.role==='dentist'?`<p><b>Clinic:</b> ${esc(u.clinic)}</p><p><b>GDC:</b> ${esc(u.gdc)}</p>`:''}`;}
 async function notify(u,event,style){const title=event==='registration'?'New registration':'Smile makeover completed';db.events.push({id:crypto.randomUUID(),userId:u.id,type:event,date:new Date().toISOString(),style:style||null});await save();const sent=await mail(`Smile Labs AI Studio — ${title} (${u.role})`,`<h2>${esc(title)}</h2>${details(u)}<p><b>Event:</b> ${esc(event)}</p>${style?`<p><b>Style:</b> ${esc(style)}</p>`:''}<p><b>Date:</b> ${new Date().toISOString()}</p>${event==='registration'&&u.role==='dentist'?'<p><b>Action:</b> GDC and identity verification required in the admin dashboard.</p>':''}`);return sent;}
 // Experimental automatic tooth-region estimate. Conservative and intentionally fails closed.
@@ -380,10 +382,13 @@ async function confirmAccountDeletion(req,res){
   user.deleteCodeAttempts=(user.deleteCodeAttempts||0)+1;await save();
   return reply(res,400,{error:'Invalid or expired code.'});
  }
- if(pending.has(user.id))return reply(res,409,{error:'An AI generation is still running. Please try again after it finishes.'});
+ if(pending.has(user.id)||quotes.busy(user.id)||deletingAccounts.has(user.id))return reply(res,409,{error:'An account operation is still running. Please try again after it finishes.'});
+ deletingAccounts.add(user.id);
  // Removing the account immediately invalidates signed sessions: current() checks db.users.
  // Also purge all stored activity referencing the account and its profile metadata.
+ try{await quotes.deleteForUser(user.id);}catch{ deletingAccounts.delete(user.id);return reply(res,503,{error:'Quotation records could not be deleted. Please try again later.'}); }
  db.users=db.users.filter(x=>x.id!==user.id);
+ deletingAccounts.delete(user.id);
  db.events=db.events.filter(x=>x.userId!==user.id);
  try{await save();}catch(e){console.error('Account deletion storage failed:',e);return reply(res,503,{error:'Account deletion could not be completed. Please contact support.'});}
  res.setHeader('Set-Cookie','sl_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');
@@ -461,8 +466,11 @@ async function api(req,res,route){
  }
  if(route==='/api/logout'&&req.method==='POST'){res.setHeader('Set-Cookie','sl_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0');return reply(res,200,{ok:true});}
  const u=current(req);
+ if(route==='/api/quotes/verify-email'&&req.method==='POST')return quotes.sendGuestCode(req,res,u);
+ if(route==='/api/quotes'&&req.method==='POST')return quotes.submit(req,res,u);
+ if(route==='/api/quotes/admin')return quotes.review(req,res,u,route);
  if(route==='/api/generate'&&req.method==='POST'){
-  if(!u||!u.verified)return reply(res,401,{error:'Please register and verify your email first.'});
+  if(!u||!u.verified||deletingAccounts.has(u.id))return reply(res,401,{error:'Please register and verify your email first.'});
   if(!isAdminTester(u)&&u.role==='public'&&usedThisPeriod(u)>=(u.guestTokenHash?guestLimit():1))return reply(res,403,{error:'Your free preview allowance has been used.'});
   if(!isAdminTester(u)&&u.role==='dentist'&&usedThisPeriod(u)>=dentistLimit(u))return reply(res,403,{error:'Your professional preview allowance has been used.'});
   if(pending.has(u.id))return reply(res,429,{error:'A generation is already running for this account.'});
@@ -510,7 +518,8 @@ async function api(req,res,route){
        if(avg<1.35)return reply(res,422,{error:'The AI returned an almost unchanged photograph. Please retry with a clearer photo. No app preview credit deducted (the API may still charge for the request).'});
      } catch(e) { console.warn('AI result validation:',e);return reply(res,422,{error:'The image provider returned an invalid result. No app preview credit deducted.'}); }
      if(!isAdminTester(u))u.used++;await save();await notify(u,'generation',d.style);
-     return reply(res,200,{image:'data:image/png;base64,'+final.toString('base64'),user:publicUser(u),selectedShade:d.style==='whitening'?d.shade:null,processing:'openai-image-edit'});
+     const image='data:image/png;base64,'+final.toString('base64');
+     return reply(res,200,{image,quoteTicket:quotes.issue(u,d.style,d.image,image,d.shade),user:publicUser(u),selectedShade:d.style==='whitening'?d.shade:null,processing:'openai-image-edit'});
    }catch(e){console.error('Smile edit error:',e);return reply(res,502,{error:e.name==='AbortError'?'Image processing timed out. Please retry later.':e.message?.includes('fetch failed')?'Could not connect to the image service. Check your internet connection and restart the app; see VS Code terminal for details.':'Image processing error. Check the VS Code terminal for details.'});}
    finally{clearTimeout(timer);pending.delete(u.id);}
 
@@ -525,4 +534,4 @@ async function api(req,res,route){
  return reply(res,404,{error:'Not found.'});
 }
 const server=http.createServer(async(req,res)=>{try{const route=new URL(req.url,'http://localhost').pathname;if(route.startsWith('/api/'))return await api(req,res,route);if(req.method!=='GET')return reply(res,405,{error:'Method not allowed'});const file=path.resolve(PUBLIC,'.'+decodeURIComponent(route==='/'?'/index.html':route));if(!file.startsWith(PUBLIC+path.sep))return reply(res,403,{error:'Forbidden'});try{const data=await fs.readFile(file);res.writeHead(200,{'Content-Type':TYPES[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'});res.end(data);}catch{res.writeHead(404);res.end('Not found');}}catch(e){console.error(e);reply(res,500,{error:'Server error.'});}});
-init().then(()=>server.listen(PORT,()=>console.log(`Smile Labs Digital v1.0.3: http://localhost:${PORT}`))).catch(e=>{console.error(e);process.exit(1)});
+init().then(()=>quotes.init()).then(()=>server.listen(PORT,()=>console.log(`Smile Labs Digital v1.0.3: http://localhost:${PORT}`))).catch(e=>{console.error(e);process.exit(1)});
