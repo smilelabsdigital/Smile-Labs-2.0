@@ -23,10 +23,14 @@ function mock(user,hash){
  const flow=mock({...guest,canQuote:true},'');await flush();
  vm.runInContext("state.quoteTicket='test';state.quoteStyle='whitening';state.quoteShade='B1';state.before='before';state.after='after';updateQuoteOffer();openQuote();",flow.ctx);
  const get=id=>flow.document.getElementById(id);
- assert.equal(get('quoteTop').hidden,false);assert.equal(get('quoteOffer').hidden,false);assert.equal(get('openQuote').textContent,'Request a Whitening Quote →');assert.equal(get('quoteRestorationFields').disabled,true);assert.equal(get('quoteWhiteningFields').disabled,false);assert.equal(get('quoteWhiteningShade').textContent,'Bright White (B1-inspired)');assert.equal(get('quoteGuestFields').disabled,false);assert.equal(get('quoteAfter').src,'after');
+ assert.equal(get('quoteTop').hidden,false);assert.equal(get('quoteOffer').hidden,false);assert.equal(get('openQuote').textContent,'Request a Whitening Quote →');assert.equal(get('quoteRestorationFields').disabled,true);assert.equal(get('quoteGuestFields').disabled,false);assert.equal(get('quoteAfter').src,'after');
  vm.runInContext("state.quoteStyle='makeover';updateQuoteOffer();openQuote();",flow.ctx);
- assert.equal(get('quoteRestorationFields').disabled,false);assert.equal(get('quoteWhiteningFields').disabled,true);assert.equal(get('openQuote').textContent,'Request a Laboratory Quote →');
- vm.runInContext('clearQuote()',flow.ctx);assert.equal(get('quoteTop').hidden,true);
- console.log('PASS: whitening/restoration result CTA, conditional form fields, shade and image display in simulated browser.');
+ assert.equal(get('quoteRestorationFields').disabled,false);assert.equal(get('openQuote').textContent,'Request a Laboratory Quote →');
+ assert.equal(get('creditReward').hidden,true);assert.equal(get('quoteReward').hidden,true);
+ vm.runInContext("state.user={id:'registered',role:'dentist',verified:true,canQuote:true,limit:15,used:3};renderUser();updateQuoteOffer();openQuote();",flow.ctx);
+ assert.equal(get('creditReward').hidden,false);assert.equal(get('quoteReward').hidden,false);assert.equal(get('credits').textContent,'12 of 15');assert.ok(get('quoteTopCaption').textContent.includes('+5'));assert.ok(get('quoteOfferTitle').textContent.includes('5 extra previews'));
+ vm.runInContext("state.user.adminTester=true;renderUser();updateQuoteOffer();openQuote();",flow.ctx);assert.equal(get('creditReward').hidden,true);assert.equal(get('quoteReward').hidden,true);
+ vm.runInContext('clearQuote()',flow.ctx);assert.equal(get('quoteTop').hidden,true);assert.equal(get('quoteSuccessReward').hidden,true);
+ console.log('PASS: whitening/restoration result CTA, simplified form switching and image display in simulated browser.');
  console.log('PASS: direct link opens for admin, guest/signed-out sessions must sign in first, valid admin sign-in opens requested case, invalid link ignored.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

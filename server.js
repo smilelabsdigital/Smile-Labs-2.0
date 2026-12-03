@@ -73,14 +73,14 @@ function cookie(res,user){res.setHeader('Set-Cookie',`sl_session=${token(user)};
 // Preview quotas are lifetime, persisted in Neon. Approval adds 20 credits once; not unlimited.
 const currentMonth=()=>new Date().toISOString().slice(0,7);
 const guestLimit=()=>10; // Ten guest previews per persistent browser token
-const dentistLimit=u=>u?.approved?30:10; // 10 on verified signup, +20 on manual approval
+const dentistLimit=u=>(u?.approved?30:10)+quotes.bonusCredits(u); // Base + lifetime quotation rewards
 // Administrator testing is granted ONLY to verified account email addresses explicitly
 // listed server-side. The dashboard password alone is not a signed-in studio account.
 // No admin privileges can be requested through the registration form or browser.
 const adminTestEmails=()=>new Set([process.env.ADMIN_EMAIL||'',...(process.env.ADMIN_TEST_EMAILS||process.env.ADMIN_TEST_EMAIL||'').split(',')].map(v=>v.trim().toLowerCase()).filter(Boolean));
 const isAdminTester=u=>Boolean(u?.verified && ((u.role==='admin' && !!process.env.ADMIN_LOGIN_EMAIL && String(u.email||'').toLowerCase()===process.env.ADMIN_LOGIN_EMAIL.trim().toLowerCase()) || adminTestEmails().has(String(u.email||'').toLowerCase())));
 function usedThisPeriod(u){return Math.max(0,Number(u.used)||0);}
-function publicUser(u){return u?{id:u.id,name:u.name,email:u.email,role:u.role,verified:u.verified,approved:u.approved,adminTester:isAdminTester(u),used:usedThisPeriod(u),limit:isAdminTester(u)?null:(u.role==='dentist'?dentistLimit(u):(u.guestTokenHash?guestLimit():1)),clinic:u.clinic||'',gdc:u.gdc||'',created:u.created,verifiedGdc:!!u.gdcVerified,canQuote:quotes.canQuote(u),canReviewQuotes:quotes.canReview(u)}:null;}
+function publicUser(u){return u?{id:u.id,name:u.name,email:u.email,role:u.role,verified:u.verified,approved:u.approved,adminTester:isAdminTester(u),used:usedThisPeriod(u),limit:isAdminTester(u)?null:(u.role==='dentist'?dentistLimit(u):(u.guestTokenHash?guestLimit():1)),clinic:u.clinic||'',gdc:u.gdc||'',created:u.created,verifiedGdc:!!u.gdcVerified,quoteBonusCredits:quotes.bonusCredits(u),canQuote:quotes.canQuote(u),canReviewQuotes:quotes.canReview(u)}:null;}
 async function sendEmail(to,subject,html,{replyTo}={}){
  if(!process.env.RESEND_API_KEY||!process.env.RESEND_FROM_EMAIL){
   if(DEV){console.log('[EMAIL NOT CONFIGURED]',subject);return false;}
@@ -103,7 +103,7 @@ async function sendCode(email,code,purpose){
 }
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const deletingAccounts=new Set();
-const quotes=require('./quotes').createQuotes({getPool:()=>pool,secret:SECRET,sharp,sendEmail,reply,readBody,esc,isActive:u=>db.users.includes(u)&&!deletingAccounts.has(u.id)});
+const quotes=require('./quotes').createQuotes({getPool:()=>pool,secret:SECRET,sharp,sendEmail,reply,readBody,esc,isUnlimited:isAdminTester,publicUser,isActive:u=>db.users.includes(u)&&!deletingAccounts.has(u.id)});
 function details(u){return `<p><b>Account:</b> ${esc(u.role)}</p><p><b>Name:</b> ${esc(u.name)}</p><p><b>Email:</b> ${esc(u.email)}</p><p><b>Phone:</b> ${esc(u.phone)}</p><p><b>Address:</b> ${esc(u.address)}</p>${u.role==='dentist'?`<p><b>Clinic:</b> ${esc(u.clinic)}</p><p><b>GDC:</b> ${esc(u.gdc)}</p>`:''}`;}
 async function notify(u,event,style){const title=event==='registration'?'New registration':'Smile makeover completed';db.events.push({id:crypto.randomUUID(),userId:u.id,type:event,date:new Date().toISOString(),style:style||null});await save();const sent=await mail(`Smile Labs AI Studio — ${title} (${u.role})`,`<h2>${esc(title)}</h2>${details(u)}<p><b>Event:</b> ${esc(event)}</p>${style?`<p><b>Style:</b> ${esc(style)}</p>`:''}<p><b>Date:</b> ${new Date().toISOString()}</p>${event==='registration'&&u.role==='dentist'?'<p><b>Action:</b> GDC and identity verification required in the admin dashboard.</p>':''}`);return sent;}
 // Experimental automatic tooth-region estimate. Conservative and intentionally fails closed.

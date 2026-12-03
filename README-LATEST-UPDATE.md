@@ -12,3 +12,7 @@ This archive combines the full guest quotation project, the subsequent quotation
 The laboratory notification includes professional contact details and an authenticated link to the complete case, not the photographs or clinical details as email attachments. A localhost link works only on the machine running the local server. For deployment, configure the live HTTPS origin in `QUOTES_APP_URL` and retain all existing secrets and database settings.
 
 Read `README-QUOTATIONS.md` and `README-QUOTATION-EMAIL.md` for detailed configuration and pilot limitations. This is the full GitHub web/backend project, not a native Android or iOS build. No live deployment or patient-data approval is implied.
+
+**Latest change:** See `README-SIMPLIFIED-QUOTES.md` for the simplified form and current verification status. Earlier form descriptions are superseded.
+
+**Change 2:** See `README-QUOTE-REWARDS.md` for +5 preview credits per new eligible registered-dentist quotation and testing instructions.
