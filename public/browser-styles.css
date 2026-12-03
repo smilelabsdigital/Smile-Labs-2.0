@@ -398,3 +398,7 @@ body {
 #quoteRestorationFields{border:0;padding:0;margin:0;min-width:0}
 #quoteWhiteningFields{border:1px solid #695079;border-radius:14px;margin:16px 0;padding:16px;min-width:0}
 #quoteRestorationFields legend,#quoteWhiteningFields legend{color:#f0d7a7;font-weight:600;padding:0 6px}
+
+/* Quotation reward — match the existing gold CTA treatment. */
+.quote-reward{margin:12px 0 0;padding:10px 12px;border:1px solid rgba(223,184,107,.45);border-radius:10px;background:rgba(223,184,107,.09);color:#f1d18c;font-size:13px;font-weight:600;line-height:1.45;}
+.quote-reward[hidden]{display:none!important;}
